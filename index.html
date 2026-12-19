@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a2540">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Routine">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Routine tracker</title>
+<meta name="claude:search" content="A personal routine tracker for a whole year. Tick off each day's planned blocks of research, teaching, training, creative time and social plans, log runs, sleep and energy, and see weekly progress, marathon training against plan and a year heatmap. Editable list of home football games and trips, backup and restore. Dark navy habit-tracker style with coloured category dots.">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#0f2f50;--line:#1d4369;--ink:#fff;--mut:#a9c3dc;--sky:#8fd3ff;--pink:#ff5c8a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk","Segoe UI",system-ui,-apple-system,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
+.top{padding-top:max(26px,env(safe-area-inset-top))!important}
+h1,h2{font-weight:300;line-height:1.05;margin:0}
+h2{font-size:30px;margin-bottom:14px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.mut{color:var(--mut)}
+.band{padding:26px 0;border-top:1px solid var(--line)}
+.btn{background:var(--sky);color:#0a2540;border:0;border-radius:8px;padding:10px 16px;font-weight:600;min-height:44px}
+.ghost{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-height:44px}
+.inp{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:26px 0 22px}
+.nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.nav h1{font-size:clamp(32px,6vw,52px)}
+.dn{display:flex;gap:6px;flex-wrap:wrap}
+.dn button{min-width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--bg2);padding:0 14px}
+.dn input{height:44px;border-radius:22px;border:1px solid var(--line);background:var(--bg2);padding:0 12px;color-scheme:dark}
+.prog{margin-top:18px;display:flex;gap:16px;align-items:end;flex-wrap:wrap}
+.big{font-size:clamp(40px,8vw,64px);font-weight:300;line-height:1}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;flex:1 1 220px;margin-bottom:10px}
+.bar i{display:block;height:100%;background:var(--sky);width:0;transition:width .3s}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{border:1px solid var(--line);border-radius:16px;padding:4px 12px;font-size:14px;background:var(--bg2)}
+.chip.hot{border-color:var(--pink);color:#ffd0dc}.chip.home{border-color:#e5484d;background:#e5484d;color:#fff}.chip.away{border-color:#4fd1c5;background:#4fd1c5;color:#0a2540}
+</style>
+<header class="top"><div class="wrap">
+  <div class="nav">
+    <div><div class="mut" id="dlab">&nbsp;</div><h1 id="dtitle">Today</h1></div>
+    <div class="dn"><button id="prev" aria-label="Previous day">&larr;</button><button id="today">Today</button><button id="next" aria-label="Next day">&rarr;</button><button id="install" hidden style="background:var(--sky);color:#0a2540;border:0;font-weight:600">Install app</button><input type="date" id="jump" aria-label="Go to date"></div>
+  </div>
+  <div class="prog"><div class="big" id="pct">0 / 0</div><div class="mut" style="margin-bottom:6px">blocks done</div><div class="bar"><i id="pbar"></i></div></div>
+  <div class="chips" id="chips"></div>
+</div></header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;padding-top:26px;padding-bottom:26px;border-top:1px solid var(--line)}
+@media(max-width:820px){.main{grid-template-columns:minmax(0,1fr)}}
+.tog{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:var(--mut);font-size:15px;min-height:32px}
+.tog input{width:22px;height:22px;accent-color:var(--pink)}
+ul.blocks{list-style:none;margin:0;padding:0}
+.blocks li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.blocks li label{display:flex;align-items:center;gap:12px;flex:1;cursor:pointer;min-height:44px}
+.blocks input{width:26px;height:26px;flex:none;accent-color:var(--sky)}
+.blocks .t{width:52px;flex:none;color:var(--mut);font-size:14px;font-variant-numeric:tabular-nums}
+.blocks .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.blocks .lb{flex:1}
+.blocks .cat{font-size:13px;color:var(--mut)}
+.blocks li.done .lb{color:var(--mut);text-decoration:line-through}
+.blocks li.fixed .lb{font-weight:600}
+.addrow{display:flex;gap:8px;margin-top:12px}
+.addrow input{flex:1}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h3{margin:0 0 12px;font-size:18px;font-weight:600}
+.f{display:grid;gap:6px;margin-bottom:14px}
+.f label,.lab{font-size:14px;color:var(--mut)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg)}
+.seg button[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:600}
+.save{font-size:13px;color:var(--mut);min-height:18px}
+.x{background:none;border:0;color:var(--mut);width:40px;height:40px;font-size:20px;flex:none}
+</style>
+<main class="wrap main">
+  <section>
+    <h2>Today's blocks</h2>
+    <label class="tog"><input type="checkbox" id="mvd"> Bad day? Show only the minimum viable day</label>
+    <ul class="blocks" id="blocks"></ul>
+    <form class="addrow" id="addf"><input class="inp" id="addin" placeholder="Add a one-off block for this day" aria-label="Add a block"><button class="btn">Add</button></form>
+  </section>
+  <section>
+    <div class="card">
+      <h3>Daily log</h3>
+      <div class="row2">
+        <div class="f"><label for="sleep">Sleep (hours)</label><input class="inp" id="sleep" type="number" min="0" max="14" step="0.25" inputmode="decimal"></div>
+        <div class="f"><label for="km">Run distance (km)</label><input class="inp" id="km" type="number" min="0" max="60" step="0.1" inputmode="decimal"></div>
+      </div>
+      <div class="f"><label for="rtype">Run type</label>
+        <select class="inp" id="rtype"><option value="">No run</option><option>Easy (ARC)</option><option>Quality (MRR)</option><option>Easy</option><option>Quality</option><option>Long (road)</option><option>Long (trail)</option><option>Trail (easy)</option><option>Race</option></select></div>
+      <div class="f"><label>Energy</label><div class="seg" id="energy"></div></div>
+      <div class="f"><label for="note">Note (what worked, what drained you)</label><textarea class="inp" id="note" rows="3"></textarea></div>
+      <div class="save" id="save"></div>
+    </div>
+  </section>
+</main>
+
+<style>
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.days button{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 4px;text-align:center;min-height:44px}
+.days button.on{border-color:var(--sky)}
+.days button.mt{box-shadow:inset 0 -4px 0 #e5484d}.days button.am{box-shadow:inset 0 -4px 0 #4fd1c5}
+.days .vb{height:60px;background:var(--line);border-radius:4px;margin:8px auto 6px;width:14px;display:flex;align-items:flex-end;overflow:hidden}
+.days .vb i{display:block;width:100%;background:var(--sky)}
+.days small{display:block;color:var(--mut);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:18px}
+.stat{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:14px}
+.stat b{display:block;font-size:30px;font-weight:300}
+.stat span{color:var(--mut);font-size:14px}
+</style>
+<section class="band"><div class="wrap">
+  <h2 id="wktitle">This week</h2>
+  <label class="tog"><input type="checkbox" id="offwk"> Non-teaching week (no lecture or office hours; module prep becomes research time)</label>
+  <div class="days" id="days"></div>
+  <div class="stats" id="stats"></div>
+</div></section>
+
+<style>
+.yhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.yhead h2{margin:0}
+.yr{display:grid;gap:4px}
+.mrow{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;align-items:center}
+.mrow span{font-size:13px;color:var(--mut)}
+.cells{display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:2px}
+.cells button{aspect-ratio:1;border:0;border-radius:2px;padding:0;background:var(--line);min-height:0}
+.cells button.mt{outline:2px solid #e5484d;outline-offset:-2px}.cells button.am{outline:2px solid #4fd1c5;outline-offset:-2px}
+.cells button.tr{outline:2px solid #ffd166;outline-offset:-2px}
+.cells button.cur{outline:2px solid #fff;outline-offset:-1px}
+.cells i{visibility:hidden}
+.ylegend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--mut);margin-top:12px}
+.ylegend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+</style>
+<section class="band"><div class="wrap">
+  <div class="yhead"><h2 id="ytitle">The year</h2><div class="dn"><button id="yprev" aria-label="Previous year">&larr;</button><button id="ynext" aria-label="Next year">&rarr;</button></div></div>
+  <div class="yr" id="year"></div>
+  <div class="ylegend"><span><i style="background:var(--line)"></i>Nothing logged</span><span><i style="background:#2f6f9f"></i>Under half done</span><span><i style="background:var(--sky)"></i>Half or more</span><span><i style="outline:2px solid #e5484d;outline-offset:-2px;background:var(--line)"></i>Home game</span><span><i style="outline:2px solid #4fd1c5;outline-offset:-2px;background:var(--line)"></i>Away game to watch</span><span><i style="outline:2px solid #ffd166;outline-offset:-2px;background:var(--line)"></i>Trip</span></div>
+</div></section>
+
+<style>
+.plan{display:grid;gap:8px}
+.pr{display:grid;grid-template-columns:120px minmax(0,1fr) 92px;gap:12px;align-items:center;font-size:14px}
+.pr .tr{position:relative;height:18px;background:var(--bg2);border-radius:4px;overflow:hidden}
+.pr .tg{position:absolute;inset:0 auto 0 0;background:var(--line)}
+.pr .ac{position:absolute;inset:4px auto 4px 0;background:var(--pink);border-radius:2px}
+.pr.cur .wl{color:var(--sky);font-weight:600}
+.legend{display:flex;gap:16px;font-size:14px;color:var(--mut);margin-bottom:12px;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:middle;border-radius:2px}
+</style>
+<section class="band"><div class="wrap">
+  <h2>Marathon build: logged vs plan</h2>
+  <p class="mut" style="margin:-6px 0 12px">Race assumed Sunday 18 April 2027. After it come two recovery weeks, then maintenance of about 32 km a week with trail long runs.</p>
+  <div class="legend"><span><i style="background:var(--line)"></i>Planned weekly km</span><span><i style="background:var(--pink)"></i>Logged km</span></div>
+  <div class="plan" id="plan"></div>
+</div></section>
+
+<style>
+.ev{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px}
+@media(max-width:820px){.ev{grid-template-columns:minmax(0,1fr)}}
+.elist{list-style:none;margin:0;padding:0}
+.elist li{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.elist .d{width:110px;flex:none;font-size:14px;color:var(--mut)}
+.elist .n{flex:1}
+.elist .k{font-size:13px;color:var(--mut)}
+.tag{font-size:12px;border-radius:10px;padding:2px 8px;flex:none}
+.tag.m{background:#e5484d;color:#fff}.tag.aw{background:#4fd1c5;color:#0a2540}.tag.t{background:#ffd166;color:#0a2540}.tag.w{background:#c3b5ff;color:#0a2540}.tag.a{background:#d9e2ec;color:#0a2540}
+.efrm{display:grid;gap:10px}
+.efrm .row2 input,.efrm .row2 select{color-scheme:dark}
+</style>
+<section class="band"><div class="wrap">
+  <h2>Travel log and United games</h2>
+  <p class="mut" style="margin:-6px 0 16px">Log a trip, work travel or a day out and that day's plan switches to a travel version: a photography session, a run where you are, and a little reading. It also shows in the year view. Home games (red) and away games to watch (teal) adjust the day around kick-off.</p>
+  <div class="ev">
+    <div>
+      <label class="tog"><input type="checkbox" id="showpast"> Show past events</label>
+      <ul class="elist" id="elist"></ul>
+      <p class="mut" style="font-size:13px">United fixtures were checked on 19 Dec 2026 (Premier League, FA Cup and Champions League). Kick-offs marked TBC can still move for TV, and cup ties and 2027–28 fixtures aren't known yet: add them here when they're announced.</p>
+    </div>
+    <form class="card efrm" id="efrm">
+      <h3 style="margin:0">Log travel or a game</h3>
+      <div class="row2">
+        <div class="f" style="margin:0"><label for="etype">Type</label><select class="inp" id="etype"><option value="trip">Trip (photography or travel)</option><option value="work">Work travel (conference, seminar)</option><option value="away">Out all day</option><option value="match">Home game</option><option value="awaymatch">Away game (watch)</option></select></div>
+        <div class="f" style="margin:0"><label for="ek">Kick-off (games)</label><input class="inp" id="ek" placeholder="15:00"></div>
+      </div>
+      <div class="row2">
+        <div class="f" style="margin:0"><label for="ed">Date</label><input class="inp" id="ed" type="date" required></div>
+        <div class="f" style="margin:0"><label for="ee">End date (trips)</label><input class="inp" id="ee" type="date"></div>
+      </div>
+      <div class="f" style="margin:0"><label for="en">Place or opponent</label><input class="inp" id="en" required maxlength="80"></div>
+      <div class="f" style="margin:0"><label for="enote">Notes (who with, photo ideas, what happened)</label><input class="inp" id="enote" maxlength="200"></div>
+      <button class="btn">Add</button>
+    </form>
+  </div>
+</div></section>
+
+<style>
+.bk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:820px){.bk{grid-template-columns:minmax(0,1fr)}}
+.bk textarea{min-height:120px;font-size:13px;font-family:ui-monospace,monospace}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.foot{font-size:13px;color:var(--mut);padding:18px 0 34px}
+</style>
+<style>
+.cal{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:820px){.cal{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band"><div class="wrap">
+  <h2>Calendars</h2>
+  <div class="cal">
+    <div class="card">
+      <h3>Send the plan to your calendar</h3>
+      <p class="mut" style="margin-top:0">Downloads a calendar file (.ics) that Apple Calendar, Outlook or Google Calendar can import. Days already adjusted for games, travel and Christmas come out as they show here.</p>
+      <div class="f"><label for="calr">What to include</label>
+        <select class="inp" id="calr"><option value="ev">Home games, travel and trips only</option><option value="4">Full routine, next 4 weeks</option><option value="13">Full routine, next 13 weeks</option><option value="yr">Full routine, to the end of the year</option></select></div>
+      <div class="btns"><button class="btn" id="calout" type="button">Download calendar file</button><button class="ghost" id="calcopy" type="button">Copy as text</button></div>
+      <div class="save" id="calmsg"></div>
+    </div>
+    <div class="card">
+      <h3>Bring your calendar in</h3>
+      <p class="mut" style="margin-top:0">Export your calendar as an .ics file and choose it here. Meetings and events then show in each day's list, flagged if they clash with a routine block. A new import replaces the last one.</p>
+      <div class="btns"><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">Choose .ics file<input type="file" id="calin" accept=".ics,text/calendar" hidden></label><button class="ghost" id="calclear" type="button">Remove imported events</button></div>
+      <div class="save" id="calinmsg"></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Backup and moving your data</h2>
+  <div class="bk">
+    <div>
+      <p class="mut" style="margin-top:0">Copy a backup of everything you've logged. Restore it on another device or browser to carry your data across. Keep the backup file somewhere safe, because clearing your browser data deletes what the tracker has saved.</p>
+      <div class="btns"><button class="btn" id="bkcopy" type="button">Copy backup</button><button class="ghost" id="bkdl" type="button">Download backup file</button></div>
+      <textarea class="inp" id="bkout" readonly aria-label="Backup data"></textarea>
+    </div>
+    <div>
+      <p class="mut" style="margin-top:0">Restore by pasting a backup below or choosing a backup file. Entries for the same day are replaced by the backup's version.</p>
+      <textarea class="inp" id="bkin" aria-label="Paste a backup"></textarea>
+      <div class="btns"><button class="btn" id="bkload" type="button">Restore from pasted text</button><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">Choose file<input type="file" id="bkfile" accept=".json,application/json" hidden></label></div>
+      <div class="save" id="bkmsg"></div>
+    </div>
+  </div>
+  <div class="foot" id="foot">Connecting to your saved data&hellip;</div>
+</div></section>
+
+<script>
+{
+const CATS={home:["Home game","#e5484d"],watch:["Away game: watch","#4fd1c5"],cal:["From your calendar","#ffffff"],research:["Research","#8fd3ff"],textbook:["Textbook","#b9a8ff"],teach:["Teaching","#ffd166"],pd:["Programme director","#f4a261"],train:["Training","#ff5c8a"],create:["Creative","#7fe3c4"],social:["Social","#ff9ecd"],life:["Life","#d9e2ec"]};
+// id, time, label, cat, flags: f=fixed, m=minimum viable day, t=teaching only, p=module prep
+const T={
+1:[["m1","7:15","Article writing","create"],["m2","9:10","Research: Strategic ignorance","research","m"],["m8","12:30","Gym: upper body + core (lunchtime)","train"],["m3","13:30","Programme director work","pd"],["m4","15:00","Module prep (next week's lecture)","teach","p"],["m5","18:10","Light dinner (batch-cooked)","life"],["m6","19:00","Football","train","f"],["m7","22:30","Reading","create"]],
+2:[["t2","9:10","PD email + admin","pd"],["t3","10:00","Office hours","teach","fmt"],["t4","11:45","Research: reading and notes","research"],["t5","13:30","Research: Tolerance","research","m"],["t1","18:30","ARC club run (easy)","train"],["t7","21:30","Reading","create"]],
+3:[["w2","9:10","Research: Project 3","research","m"],["w3","13:30","Textbook writing (until 16:00)","textbook"],["w7","16:00","Research: Project 3 (continued)","research"],["w1","18:30","MRR club session (quality run)","train"],["w6","22:00","Reading","create"]],
+4:[["h1","7:15","Article writing","create"],["h2","9:10","Research: rotating catch-up","research","m"],["h5","12:30","Gym: legs + strength (lunchtime)","train"],["h3","13:30","Programme director meetings","pd"],["h4","15:00","Module prep: finalise slides","teach","mp"],["h8","18:30","ARC club run (easy)","train"],["h6","20:15","Friends","social"],["h7","22:15","Reading","create"]],
+5:[["f1","7:30","Rest day: walk or mobility","train"],["f2","9:10","Lecture run-through","teach","t"],["f3","11:00","Lecture","teach","fmt"],["f4","14:00","Textbook writing","textbook"],["f5","15:30","Weekly buffer + top-up shop","pd"],["f7","17:30","Painting","create"],["f6","19:45","Date night","social"]],
+6:[["s1","8:00","Long run","train","m"],["s2","11:00","Brunch","life"],["s3","14:00","Photography walk","create"],["s4","19:00","Friends or open","social"]],
+0:[["u1","","Rest day","train"],["u2","9:30","Article writing","create"],["u3","12:30","Reading (1 hr)","create"],["u4","13:30","Painting","create"],["u5","15:30","Food shop + batch cook","life","m"],["u6","20:00","Weekly review + plan next week","life","m"]]};
+// United home fixtures checked 19 Dec 2026 (Sports Calendar, Manchester 2027); trips from the routine doc
+const DEFAULT_EVENTS=[
+["match","2026-12-27","Nottingham Forest","16:30"],["match","2026-12-30","Sunderland","19:30"],["match","2027-01-07","Newcastle","20:00"],["match","2027-01-20","Bayern Munich (Champions League)","20:00"],["match","2027-01-24","Liverpool","16:30"],["match","2027-02-06","Chelsea","15:00 TBC"],["match","2027-02-10","Brighton","20:00 TBC"],["match","2027-02-27","Arsenal","15:00 TBC"],["match","2027-03-13","Everton","15:00 TBC"],["match","2027-04-10","Hull City","15:00 TBC"],["match","2027-04-24","Crystal Palace","15:00 TBC"],["match","2027-05-15","Leeds","15:00 TBC"],["match","2027-05-30","Fulham","16:00"],
+["awaymatch","2026-12-20","Arsenal","16:30"],["awaymatch","2027-01-02","Brighton","12:30"],["awaymatch","2027-01-10","Chelsea (FA Cup)","16:30"],["awaymatch","2027-01-16","Aston Villa","17:30"],["awaymatch","2027-01-27","Villarreal (Champions League)","20:00"],["awaymatch","2027-02-01","Brentford","20:00"],["awaymatch","2027-02-20","Nottingham Forest","15:00 TBC"],["awaymatch","2027-03-03","Sunderland","20:00"],["awaymatch","2027-03-20","Manchester City","15:00 TBC"],["awaymatch","2027-04-17","Ipswich Town","15:00 TBC"],["awaymatch","2027-05-01","Coventry City","15:00 TBC"],["awaymatch","2027-05-08","Bournemouth","15:00 TBC"],["awaymatch","2027-05-23","Tottenham","15:00 TBC"],
+["trip","2027-01-03","Peak District: Mam Tor sunrise","","2027-01-03"],["trip","2027-01-09","Kinder Scout trail long run","","2027-01-09"],["trip","2027-01-29","Lake District weekend","","2027-01-31"],["trip","2027-02-19","Edinburgh weekend","","2027-02-21"],["trip","2027-03-07","Formby beach walk","","2027-03-07"],["trip","2027-03-20","Whitby + Cinder Track","","2027-03-21"]
+].map(([t,d,n,k,e])=>({t,d,n,k:k||"",e:e||d}));
+// Trial week and Christmas: these days replace the usual template
+const SPECIAL={
+"2026-12-21":{n:"Trial week: try the routine, no teaching"},
+"2026-12-22":{n:"Trial week: try the routine, no teaching"},
+"2026-12-23":{n:"Trial week: try the routine, no teaching"},
+"2026-12-24":{n:"Christmas Eve: light day",b:[["c1","9:30","Research: any project (2 hrs, light)","research","m"],["c2","12:00","Easy run, 40 min","train"],["c3","14:00","Christmas prep and shopping","life"],["c4","19:00","Christmas Eve: free","social"],["c5","22:00","Reading","create"]]},
+"2026-12-25":{n:"Christmas Day: no plan",b:[["c6","","Christmas Day","social","fm"],["c7","","Short walk","train"]]},
+"2026-12-26":{n:"Boxing Day: easy day",b:[["c8","10:00","Easy run, 60 min","train"],["c9","13:00","Family and friends","social","m"],["c10","21:30","Reading","create"]]},
+"2026-12-27":{n:"Trial week: Sunday"},
+"2026-12-28":{n:"Out all day",b:[["c11","","Out all day","social","fm"]]},
+"2026-12-29":{n:"Holiday week: light routine",b:[["c12","9:30","Research: any project (3 hrs)","research","m"],["c13","13:30","PD inbox check (30 min)","pd"],["c14","14:30","Easy run, 45 min","train"],["c15","16:30","Painting","create"],["c16","22:00","Reading","create"]]},
+"2026-12-30":{n:"Holiday week: light routine",b:[["c17","9:30","Research: any project (3 hrs)","research","m"],["c18","14:00","Textbook writing (1.5 hrs)","textbook"],["c19","16:00","Easy run, 40 min","train"],["c20","22:30","Reading","create"]]},
+"2026-12-31":{n:"New Year's Eve: light day",b:[["c21","9:30","Research: any project (2 hrs)","research","m"],["c22","12:00","Easy run, 45 min","train"],["c23","14:00","Article writing","create"],["c24","19:00","New Year's Eve","social"]]},
+"2027-01-01":{n:"Full routine starts today"}};
+const DEFAULT_OFF={"2026-12-21":true,"2026-12-28":true};
+const PLAN=[["2027-01-04","Base",12,30],["2027-01-11","Base",14,33],["2027-01-18","Base",16,36],["2027-01-25","Cutback",12,28],["2027-02-01","Build",18,40],["2027-02-08","Build",20,43],["2027-02-15","Build",22,46],["2027-02-22","Cutback",16,38],["2027-03-01","Peak",24,50],["2027-03-08","Peak",26,53],["2027-03-15","Peak",29,57],["2027-03-22","Peak",32,60],["2027-03-29","Taper",24,46],["2027-04-05","Taper",16,35],["2027-04-12","Race week",42.2,62],["2027-04-19","Recovery",8,15],["2027-04-26","Recovery",12,25]];
+
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const key=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parse=k=>{const[y,m,d]=k.split("-").map(Number);return new Date(y,m-1,d)};
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const monday=d=>add(d,-((d.getDay()+6)%7));
+const isDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s);
+const tm=t=>{if(!t||!/\d/.test(t))return t?1200:-1;const[h,m]=t.split(":").map(Number);return h*60+(m||0)};
+
+let cur=new Date();cur.setHours(0,0,0,0);
+let yr=cur.getFullYear()<2027?2027:cur.getFullYear();
+const days={};
+let cfg={events:null,off:{}};
+let col=null;
+
+const events=()=>!cfg.events?DEFAULT_EVENTS:(cfg.awaySeeded||cfg.events.some(e=>e.t==="awaymatch"))?cfg.events:cfg.events.concat(DEFAULT_EVENTS.filter(e=>e.t==="awaymatch"));
+const matchOn=k=>events().find(e=>e.t==="match"&&e.d===k);
+const awayOn=k=>events().find(e=>e.t==="awaymatch"&&e.d===k);
+const tripsOn=k=>events().filter(e=>e.t!=="match"&&e.t!=="awaymatch"&&k>=e.d&&k<=(e.e||e.d));
+const ETYPE={match:["Home","m","Home game"],awaymatch:["Away","aw","Away game (watch)"],trip:["Trip","t","Trip"],work:["Work","w","Work travel"],away:["Out","a","Out all day"]};
+function travelBlocks(e,dow){
+  const n=e.n;
+  if(e.t==="away")return[["a1","","Out: "+n,"social","fm"]];
+  if(e.t==="work")return[["v1","","Travel: "+n,"pd","fm"],["v2","","Research: reading on the go (1 hr)","research","m"],["v3","","Run or walk where you are (30–45 min)","train"],["v4","","Reading","create"]];
+  return[["v5","","Trip: "+n,"social","f"],["v6","","Photography session","create","m"],["v7","",dow===6?"Long run on location (trail if you can)":"Run or hike where you are","train"],["v8","","Reading","create"]];
+}
+const offWeek=d=>{const k=key(monday(d));return cfg.off&&k in cfg.off?!!cfg.off[k]:!!DEFAULT_OFF[k]};
+
+function phase(d){
+  const k=key(monday(d)),p=PLAN.find(x=>x[0]===k);
+  if(p)return{n:p[1],lr:p[2],tot:p[3]};
+  if(k<PLAN[0][0])return{n:"Pre-plan",lr:10,tot:20,tip:"3 easy runs, bed by 23:00"};
+  const wk=Math.round((parse(k)-parse("2027-05-03"))/6048e5);
+  return{n:"Maintain",lr:wk%2?18:14,tot:32,tip:"trail long runs welcome"};
+}
+
+function blocksFor(d){
+  const k=key(d),dow=d.getDay(),off=offWeek(d);
+  const tv=tripsOn(k)[0];
+  const sp=SPECIAL[k]?.b?SPECIAL[k]:tv?{b:travelBlocks(tv,dow)}:SPECIAL[k];
+  let b=(sp?.b||T[dow]).map(([id,t,l,c,f=""])=>({id,t,l,c,fixed:f.includes("f"),mvd:f.includes("m"),teach:f.includes("t"),prep:f.includes("p")}));
+  if(off){b=b.filter(x=>!x.teach);b.forEach(x=>{if(x.prep){x.l="Research or textbook (no teaching this week)";x.c="research"}})}
+  const ph=phase(d);
+  if(dow===6&&!sp?.b){const lr=b.find(x=>x.id==="s1");if(lr)lr.l=ph.n==="Race week"?"Shakeout: 20 min easy":"Long run: "+ph.lr+" km ("+ph.n.toLowerCase()+")"}
+  if(dow===0&&ph.n==="Race week"){b=b.filter(x=>x.id!=="u1");b.unshift({id:"race",t:"",l:"Marathon race day",c:"train",fixed:true,mvd:true})}
+  const m=matchOn(k);
+  if(m){
+    const kt=tm(m.k);
+    if(dow===6){const lr=b.find(x=>x.id==="s1");if(lr&&kt>=720)lr.t="7:30";b=b.filter(x=>x.id!=="s3")}
+    else if(dow===0){if(kt<1080){b=b.filter(x=>x.id!=="u3"&&x.id!=="u4");const sh=b.find(x=>x.id==="u5");if(sh)sh.t="12:00"}}
+    else{b=b.filter(x=>!(tm(x.t)>=1050&&x.c!=="create"&&!/Reading/.test(x.l))||x.id==="m5")}
+    b.push({id:"mu",t:m.k.replace(/\s*TBC/,""),l:"Man United v "+m.n+(/TBC/.test(m.k)?" (kick-off TBC)":""),c:"home",fixed:true,mvd:true});
+  }
+  const aw=awayOn(k);
+  if(aw){
+    const kt=tm(aw.k);
+    if(dow===0&&kt<1080){b=b.filter(x=>x.id!=="u3");const sh=b.find(x=>x.id==="u5");if(sh&&tm(sh.t)>kt-120)sh.t="11:30";const pt=b.find(x=>x.id==="u4");if(pt)pt.t="13:45"}
+    const clash=b.filter(x=>x.fixed&&tm(x.t)>kt-75&&tm(x.t)<kt+120).map(x=>x.l.toLowerCase());
+    b=b.filter(x=>x.fixed||/Reading/.test(x.l)||x.id==="s1"||x.id==="u5"||!(tm(x.t)>kt-75&&tm(x.t)<kt+120));
+    b.push({id:"aw",t:aw.k.replace(/\s*TBC/,""),l:"Watch: "+aw.n+" v Man United. "+(tv?"Find a pub showing it":ph.n==="Race week"&&dow===6?"At home, feet up: it's race eve":"Pub with Bek and the others, or at home")+(/TBC/.test(aw.k)?" (kick-off TBC)":"")+(clash.length?" (clashes with "+clash.join(", ")+")":""),c:"watch",mvd:false});
+  }
+  const st=days[k]||{};
+  (cfg.cal||[]).filter(e=>e.d===k).forEach(e=>{const clash=b.some(x=>x.c!=="cal"&&x.t&&e.t&&Math.abs(tm(x.t)-tm(e.t))<45);b.push({id:"k"+hsh(e.t+e.n),t:e.t,l:"Calendar: "+e.n+(clash?" (clashes with a routine block)":""),c:"cal"})});
+  (st.extra||[]).forEach((e,i)=>b.push({id:"x"+i,t:"",l:e,c:"life",extra:i}));
+  b.sort((a,z)=>tm(a.t)-tm(z.t));
+  return b;
+}
+const hsh=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return (h>>>0).toString(36)};
+function st(k){return days[k]||(days[k]={done:{}})}
+function shown(d){const s=days[key(d)]||{};return blocksFor(d).filter(b=>!s.mvd||b.mvd)}
+function count(d){const s=days[key(d)]||{done:{}},b=shown(d);return[b.filter(x=>s.done?.[x.id]).length,b.length]}
+
+function render(){
+  const k=key(cur),s=days[k]||{done:{}},isT=k===key(new Date());
+  $("dlab").textContent=(isT?"Today · ":"")+cur.getFullYear();
+  $("dtitle").textContent=cur.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
+  $("jump").value=k;
+  const b=shown(cur),[dn,tot]=count(cur);
+  $("pct").textContent=dn+" / "+tot;
+  $("pbar").style.width=(tot?dn/tot*100:0)+"%";
+  const ph=phase(cur),chips=[["Running: "+ph.n.replace(/ week$/,"")+" week · about "+ph.tot+" km"+(ph.tip?" · "+ph.tip:"")]];
+  if(SPECIAL[k])chips.unshift([SPECIAL[k].n,1]);
+  if(offWeek(cur))chips.push(["Non-teaching week"]);
+  const m=matchOn(k);if(m)chips.push(["Home game: v "+m.n+", "+m.k,"h"]);
+  const aw=awayOn(k);if(aw)chips.push(["Away game to watch: "+aw.n+" v United, "+aw.k,"a"]);
+  tripsOn(k).forEach(t=>chips.push([ETYPE[t.t][2]+": "+t.n+(t.note?" · "+t.note:""),1]));
+  $("chips").innerHTML=chips.map(([t,h])=>`<span class="chip${h==="h"?" home":h==="a"?" away":h?" hot":""}">${esc(t)}</span>`).join("");
+  $("mvd").checked=!!s.mvd;
+  $("blocks").innerHTML=b.map(x=>{const on=!!s.done?.[x.id];return `<li class="${on?"done":""}${x.fixed?" fixed":""}"><label><input type="checkbox" data-id="${esc(x.id)}" ${on?"checked":""}><span class="t">${esc(x.t)}</span><span class="dot" style="background:${CATS[x.c][1]}"></span><span class="lb">${esc(x.l)}<br><span class="cat">${CATS[x.c][0]}${x.fixed?" · fixed":""}</span></span></label>${x.extra!=null?`<button class="x" data-x="${x.extra}" aria-label="Remove block">&times;</button>`:""}</li>`}).join("");
+  if(!document.activeElement?.closest?.(".card")){
+    $("sleep").value=s.sleep??"";$("km").value=s.km??"";$("rtype").value=s.rtype??"";$("note").value=s.note??"";
+  }
+  $("energy").innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-e="${n}" aria-pressed="${s.energy===n}" aria-label="Energy ${n} of 5">${n}</button>`).join("");
+  renderWeek();renderYear();renderPlan();renderEvents();
+}
+
+function renderWeek(){
+  const m=monday(cur);
+  $("wktitle").textContent="Week of "+m.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+  $("offwk").checked=offWeek(m);
+  let html="",km=0,res=0,resT=0,cre=0,soc=0,trn=0,slp=[],en=[];
+  for(let i=0;i<7;i++){
+    const d=add(m,i),k=key(d),s=days[k]||{done:{}},[dn,tot]=count(d),p=tot?dn/tot*100:0;
+    html+=`<button data-k="${k}" class="${k===key(cur)?"on":""}${matchOn(k)?" mt":awayOn(k)?" am":""}">${d.toLocaleDateString("en-GB",{weekday:"short"})}<div class="vb"><i style="height:${p}%"></i></div><small>${dn}/${tot}</small></button>`;
+    km+=+s.km||0;if(s.sleep)slp.push(+s.sleep);if(s.energy)en.push(s.energy);
+    blocksFor(d).forEach(b=>{const on=s.done?.[b.id];if(b.c==="research"){resT++;if(on)res++}if(on&&b.c==="create")cre++;if(on&&b.c==="social")soc++;if(on&&b.c==="train"&&!/Rest/.test(b.l))trn++});
+  }
+  $("days").innerHTML=html;
+  const ph=phase(m),avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):"–";
+  const S=[[km.toFixed(1)+" / "+ph.tot,"km run vs plan"],[trn,"training sessions"],[res+" / "+resT,"research blocks"],[cre,"creative sessions"],[soc,"social plans"],[avg(slp),"avg sleep (hrs)"],[avg(en),"avg energy (1–5)"]];
+  $("stats").innerHTML=S.map(([b,s])=>`<div class="stat"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+}
+
+function renderYear(){
+  $("ytitle").textContent="The year: "+yr;
+  const ck=key(cur);let h="";
+  for(let mo=0;mo<12;mo++){
+    const n=new Date(yr,mo+1,0).getDate();let c="";
+    for(let dd=1;dd<=31;dd++){
+      if(dd>n){c+=`<i></i>`;continue}
+      const d=new Date(yr,mo,dd),k=key(d),s=days[k];
+      let bg="";if(s&&s.done&&Object.keys(s.done).length){const[a,t]=count(d);bg=t&&a/t>=.5?"var(--sky)":"#2f6f9f"}
+      const cls=(matchOn(k)?"mt ":awayOn(k)?"am ":"")+(tripsOn(k).length?"tr ":"")+(k===ck?"cur":"");
+      c+=`<button data-k="${k}" class="${cls}" style="${bg?"background:"+bg:""}" aria-label="${d.toLocaleDateString("en-GB",{day:"numeric",month:"long"})}"></button>`;
+    }
+    h+=`<div class="mrow"><span>${new Date(yr,mo,1).toLocaleDateString("en-GB",{month:"short"})}</span><div class="cells">${c}</div></div>`;
+  }
+  $("year").innerHTML=h;
+}
+
+function renderPlan(){
+  const ck=key(monday(cur)),mx=62;
+  $("plan").innerHTML=PLAN.map(([w,ph,lr,t])=>{
+    const m=parse(w);let km=0;for(let i=0;i<7;i++)km+=+(days[key(add(m,i))]?.km)||0;
+    return `<div class="pr${w===ck?" cur":""}"><span class="wl">${m.toLocaleDateString("en-GB",{day:"numeric",month:"short"})} · ${esc(ph)}</span><div class="tr"><i class="tg" style="width:${t/mx*100}%"></i><i class="ac" style="width:${Math.min(km/mx,1)*100}%"></i></div><span>${km.toFixed(0)} / ${t} km</span></div>`}).join("");
+}
+
+function renderEvents(){
+  const today=key(new Date()),past=$("showpast").checked;
+  const list=events().map((e,i)=>({...e,i})).filter(e=>past||(e.e||e.d)>=today).sort((a,z)=>a.d<z.d?-1:1);
+  $("elist").innerHTML=list.length?list.map(e=>{const d=parse(e.d);const end=e.t!=="match"&&e.t!=="awaymatch"&&e.e&&e.e!==e.d?"–"+parse(e.e).toLocaleDateString("en-GB",{day:"numeric",month:"short"}):"";
+    const ty=ETYPE[e.t]||ETYPE.trip;
+    return `<li><span class="d">${d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})}${esc(end)}</span><span class="tag ${ty[1]}">${ty[0]}</span><span class="n"><button class="ghost" style="border:0;background:none;padding:0;min-height:0;text-align:left" data-go="${esc(e.d)}">${esc(e.t==="match"?"v "+e.n:e.t==="awaymatch"?e.n+" v United":e.n)}</button><br><span class="k">${esc([e.k,e.note].filter(Boolean).join(" · "))}</span></span><button class="x" data-del="${e.i}" aria-label="Remove event">&times;</button></li>`}).join(""):`<li class="mut">Nothing coming up. Add the next home game or trip.</li>`;
+}
+
+// saving
+const timers={},busy={},again={};
+function save(k){clearTimeout(timers[k]);$("save").textContent="Saving…";timers[k]=setTimeout(()=>{delete timers[k];persist(k)},500)}
+async function persist(k){
+  if(busy[k]){again[k]=1;return}
+  busy[k]=1;
+  try{
+    const body=k==="settings"?cfg:days[k];
+    if(col)await col.doc(k).set(JSON.parse(JSON.stringify(body)));
+    else{try{localStorage.setItem(k==="settings"?"rtcfg":"rt:"+k,JSON.stringify(body))}catch(e){}}
+    $("save").textContent="Saved";
+  }catch(e){$("save").textContent=e?.code==="quota_exceeded"?"Storage full: couldn't save":"Couldn't save. Check your connection and try again."}
+  busy[k]=0;if(again[k]){again[k]=0;persist(k)}
+}
+const saveCfg=()=>{cfg.events=events().map(e=>({...e}));cfg.awaySeeded=true;save("settings")};
+
+// events
+$("prev").onclick=()=>{cur=add(cur,-1);yr=cur.getFullYear();render()};
+$("next").onclick=()=>{cur=add(cur,1);yr=cur.getFullYear();render()};
+$("today").onclick=()=>{cur=new Date();cur.setHours(0,0,0,0);yr=cur.getFullYear();render()};
+$("jump").onchange=e=>{if(isDate(e.target.value)){cur=parse(e.target.value);yr=cur.getFullYear();render()}};
+$("yprev").onclick=()=>{yr--;renderYear()};
+$("ynext").onclick=()=>{yr++;renderYear()};
+const go=k=>{cur=parse(k);yr=cur.getFullYear();render();scrollTo({top:0,behavior:"smooth"})};
+$("days").onclick=e=>{const b=e.target.closest("button[data-k]");if(b){cur=parse(b.dataset.k);render()}};
+$("year").onclick=e=>{const b=e.target.closest("button[data-k]");if(b)go(b.dataset.k)};
+$("blocks").onchange=e=>{const id=e.target.dataset.id;if(!id)return;const k=key(cur),s=st(k);s.done={...(s.done||{})};if(e.target.checked)s.done[id]=true;else delete s.done[id];save(k);render()};
+$("blocks").onclick=e=>{const b=e.target.closest("[data-x]");if(!b)return;const k=key(cur),s=st(k);s.extra=(s.extra||[]).filter((_,i)=>i!==+b.dataset.x);const nd={};Object.keys(s.done||{}).filter(x=>!/^x\d/.test(x)).forEach(x=>nd[x]=true);s.done=nd;save(k);render()};
+$("mvd").onchange=e=>{const k=key(cur);st(k).mvd=e.target.checked;save(k);render()};
+$("offwk").onchange=e=>{const k=key(monday(cur));cfg.off={...(cfg.off||{})};cfg.off[k]=e.target.checked;saveCfg();render()};
+$("addf").onsubmit=e=>{e.preventDefault();const v=$("addin").value.trim();if(!v)return;const k=key(cur),s=st(k);s.extra=[...(s.extra||[]),v.slice(0,120)];$("addin").value="";save(k);render()};
+$("energy").onclick=e=>{const b=e.target.closest("[data-e]");if(!b)return;const k=key(cur),s=st(k),n=+b.dataset.e;s.energy=s.energy===n?null:n;save(k);render()};
+[["sleep",v=>v===""?null:+v],["km",v=>v===""?null:+v],["rtype",v=>v],["note",v=>v.slice(0,2000)]].forEach(([id,f])=>{
+  $(id).addEventListener("input",()=>{const k=key(cur);st(k)[id]=f($(id).value);save(k);renderWeek();renderPlan();renderYear()});
+});
+$("showpast").onchange=renderEvents;
+$("elist").onclick=e=>{
+  const g=e.target.closest("[data-go]");if(g){go(g.dataset.go);return}
+  const d=e.target.closest("[data-del]");if(!d)return;
+  const list=events().slice();list.splice(+d.dataset.del,1);cfg.events=list;saveCfg();render();
+};
+$("efrm").onsubmit=e=>{
+  e.preventDefault();const t=$("etype").value,d=$("ed").value,n=$("en").value.trim();
+  if(!isDate(d)||!n)return;let en=$("ee").value;if(!isDate(en)||en<d)en=d;
+  const list=events().slice();list.push({t,d,n:n.slice(0,80),k:/match/.test(t)?($("ek").value.trim().slice(0,20)||"TBC"):"",e:/match/.test(t)?d:en,note:$("enote").value.trim().slice(0,200)});
+  cfg.events=list;saveCfg();$("en").value="";$("ek").value="";$("ee").value="";$("enote").value="";render();
+};
+addEventListener("keydown",e=>{if(e.target.closest("input,textarea,select"))return;if(e.key==="ArrowLeft")$("prev").click();if(e.key==="ArrowRight")$("next").click()});
+
+// calendars
+const icsEsc=t=>String(t).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n");
+const icsDT=(d,t)=>key(d).replace(/-/g,"")+"T"+pad(Math.floor(t/60))+pad(t%60)+"00";
+const fold=l=>{let o="";while(l.length>74){o+=l.slice(0,74)+"\r\n ";l=l.slice(74)}return o+l};
+function buildICS(range){
+  const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Routine tracker//EN","CALSCALE:GREGORIAN","X-WR-CALNAME:Routine"];
+  const stamp=icsDT(new Date(),0).slice(0,9)+"000000Z";let n=0;
+  const ev=(uid,lines)=>{L.push("BEGIN:VEVENT","UID:"+uid+"@routine-tracker","DTSTAMP:"+stamp,...lines,"END:VEVENT");n++};
+  const today=new Date();today.setHours(0,0,0,0);
+  if(range==="ev"){
+    events().filter(e=>(e.e||e.d)>=key(today)).forEach(e=>{
+      const nm=e.t==="match"?"Man United v "+e.n+(/TBC/.test(e.k)?" (kick-off TBC)":""):e.t==="awaymatch"?"Watch: "+e.n+" v Man United (pub with Bek or home)"+(/TBC/.test(e.k)?" (kick-off TBC)":""):(ETYPE[e.t]||ETYPE.trip)[2]+": "+e.n;
+      const kt=tm((e.k||"").replace(/\s*TBC/,""));
+      if(/match/.test(e.t)&&kt>0)ev("ev-"+e.d+"-"+hsh(e.n),["DTSTART:"+icsDT(parse(e.d),kt),"DTEND:"+icsDT(parse(e.d),kt+120),"SUMMARY:"+icsEsc(nm),e.t==="match"?"LOCATION:Old Trafford":""].filter(Boolean));
+      else ev("ev-"+e.d+"-"+hsh(e.n),["DTSTART;VALUE=DATE:"+e.d.replace(/-/g,""),"DTEND;VALUE=DATE:"+key(add(parse(e.e||e.d),1)).replace(/-/g,""),"SUMMARY:"+icsEsc(nm),e.note?"DESCRIPTION:"+icsEsc(e.note):""].filter(Boolean));
+    });
+  }else{
+    const end=range==="yr"?new Date(today.getFullYear(),11,31):add(today,+range*7);
+    for(let d=new Date(today);d<=end;d=add(d,1)){
+      const b=blocksFor(d).filter(x=>x.c!=="cal");
+      const timed=b.filter(x=>tm(x.t)>=0&&/\d/.test(x.t));
+      timed.forEach((x,i)=>{const s0=tm(x.t),nx=timed[i+1]?tm(timed[i+1].t):s0+60;const e0=Math.min(Math.max(nx,s0+30),s0+180,1439);
+        ev(key(d)+"-"+x.id,["DTSTART:"+icsDT(d,s0),"DTEND:"+icsDT(d,e0),"SUMMARY:"+icsEsc(x.l),"CATEGORIES:"+icsEsc(CATS[x.c][0])])});
+      b.filter(x=>!timed.includes(x)).forEach(x=>ev(key(d)+"-"+x.id,["DTSTART;VALUE=DATE:"+key(d).replace(/-/g,""),"DTEND;VALUE=DATE:"+key(add(d,1)).replace(/-/g,""),"SUMMARY:"+icsEsc(x.l)]));
+    }
+  }
+  L.push("END:VCALENDAR");
+  return{text:L.map(fold).join("\r\n")+"\r\n",n};
+}
+$("calout").onclick=()=>{const{text,n}=buildICS($("calr").value);try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/calendar"}));a.download="routine-"+key(new Date())+".ics";document.body.append(a);a.click();a.remove();$("calmsg").textContent=n+" events saved to the file. Open it, or import it into your calendar app. Re-importing a newer file updates the same events in most calendar apps."}catch(e){$("calmsg").textContent="Downloads aren't available here. Use Copy as text."}};
+$("calcopy").onclick=async()=>{const{text,n}=buildICS($("calr").value);try{await navigator.clipboard.writeText(text);$("calmsg").textContent=n+" events copied. Paste into a text file named routine.ics."}catch(e){$("calmsg").textContent="Copying isn't allowed here. Use Download instead."}};
+function parseICS(txt){
+  const lines=txt.replace(/\r\n[ \t]/g,"").replace(/\n[ \t]/g,"").split(/\r?\n/);
+  const out=[],from=new Date(),to=new Date();from.setDate(from.getDate()-31);to.setFullYear(to.getFullYear()+1);
+  let cur=null;
+  const pdt=(v,p)=>{const m=v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/);if(!m)return null;
+    if(!m[4])return{d:new Date(+m[1],m[2]-1,+m[3]),allDay:true};
+    const dt=m[7]?new Date(Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5])):new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]);return{d:dt,allDay:false}};
+  for(const ln of lines){
+    if(ln==="BEGIN:VEVENT"){cur={ex:[]};continue}
+    if(ln==="END:VEVENT"){if(cur&&cur.s)out.push(cur);cur=null;continue}
+    if(!cur)continue;
+    const i=ln.indexOf(":");if(i<0)continue;const name=ln.slice(0,i).split(";")[0].toUpperCase(),val=ln.slice(i+1);
+    if(name==="SUMMARY")cur.n=val.replace(/\\n/g," ").replace(/\\([,;\\])/g,"$1").slice(0,100);
+    else if(name==="DTSTART")cur.s=pdt(val);
+    else if(name==="RRULE")cur.r=Object.fromEntries(val.split(";").map(p=>p.split("=")));
+    else if(name==="EXDATE")val.split(",").forEach(v=>{const x=pdt(v);if(x)cur.ex.push(key(x.d))});
+    else if(name==="STATUS"&&val==="CANCELLED")cur.cancel=true;
+  }
+  const res=[];const DOW={SU:0,MO:1,TU:2,WE:3,TH:4,FR:5,SA:6};
+  const push=(d,e)=>{if(d<from||d>to||e.ex.includes(key(d)))return;res.push({d:key(d),t:e.s.allDay?"":pad(d.getHours())+":"+pad(d.getMinutes()),n:e.n||"Busy"})};
+  out.filter(e=>!e.cancel).forEach(e=>{
+    const s=e.s.d;
+    if(!e.r){push(s,e);return}
+    const f=e.r.FREQ,iv=+(e.r.INTERVAL||1),cnt=e.r.COUNT?+e.r.COUNT:1e4,until=e.r.UNTIL?pdt(e.r.UNTIL).d:to;
+    const by=e.r.BYDAY?e.r.BYDAY.split(",").map(x=>DOW[x.slice(-2)]):null;
+    let c=0;
+    for(let d=new Date(s),i=0;d<=until&&d<=to&&c<cnt&&i<4000;i++){
+      if(f==="DAILY"){push(d,e);c++;d=new Date(d);d.setDate(d.getDate()+iv)}
+      else if(f==="WEEKLY"){
+        const wk=Math.floor((monday(new Date(d.getFullYear(),d.getMonth(),d.getDate()))-monday(new Date(s.getFullYear(),s.getMonth(),s.getDate())))/6048e5+.5);
+        if(wk%iv===0&&(by?by.includes(d.getDay()):d.getDay()===s.getDay())){push(d,e);c++}
+        d=new Date(d);d.setDate(d.getDate()+1)}
+      else if(f==="MONTHLY"&&!by){push(d,e);c++;d=new Date(d);d.setMonth(d.getMonth()+iv)}
+      else if(f==="YEARLY"){push(d,e);c++;d=new Date(d);d.setFullYear(d.getFullYear()+iv)}
+      else{push(d,e);break}
+    }
+  });
+  return res.slice(0,3000);
+}
+$("calin").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{
+  if(!/BEGIN:VCALENDAR/.test(t)){$("calinmsg").textContent="That isn't a calendar (.ics) file.";return}
+  const list=parseICS(t);cfg.cal=list;saveCfg();render();
+  $("calinmsg").textContent="Imported "+list.length+" events from the last month to a year ahead. They stay on this device only.";e.target.value=""})};
+$("calclear").onclick=()=>{cfg.cal=[];saveCfg();render();$("calinmsg").textContent="Imported events removed."};
+
+// backup
+const backup=()=>JSON.stringify({app:"routine-tracker",version:2,saved:new Date().toISOString(),settings:cfg,days});
+$("bkcopy").onclick=async()=>{const s=backup();$("bkout").value=s;try{await navigator.clipboard.writeText(s);$("bkmsg").textContent="Backup copied."}catch(e){$("bkout").select();$("bkmsg").textContent="Select the text in the box and copy it."}};
+$("bkdl").onclick=()=>{const s=backup();$("bkout").value=s;try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([s],{type:"application/json"}));a.download="routine-tracker-backup-"+key(new Date())+".json";document.body.append(a);a.click();a.remove();$("bkmsg").textContent="If no file appeared (downloads are blocked inside Claude), use Copy backup instead."}catch(e){$("bkmsg").textContent="Downloads aren't available here. Use Copy backup."}};
+async function restore(text){
+  let o;try{o=JSON.parse(text)}catch(e){$("bkmsg").textContent="That doesn't look like a backup.";return}
+  if(!o||o.app!=="routine-tracker"||typeof o.days!=="object"){$("bkmsg").textContent="That doesn't look like a backup from this tracker.";return}
+  const ks=Object.keys(o.days).filter(isDate);
+  $("bkmsg").textContent="Restoring "+ks.length+" days…";
+  for(const k of ks){const v=o.days[k];if(v&&typeof v==="object"){days[k]={done:{},...v};await persist(k)}}
+  if(o.settings&&typeof o.settings==="object"){cfg={events:Array.isArray(o.settings.events)?o.settings.events.filter(e=>e&&isDate(e.d)):null,off:o.settings.off||{},cal:Array.isArray(o.settings.cal)?o.settings.cal.slice(0,3000):[],awaySeeded:!!o.settings.awaySeeded};await persist("settings")}
+  $("bkmsg").textContent="Restored "+ks.length+" days.";render();
+}
+$("bkload").onclick=()=>restore($("bkin").value);
+$("bkfile").onchange=e=>{const f=e.target.files[0];if(f)f.text().then(restore)};
+
+// load: everything lives in this browser's local storage; nothing is sent anywhere
+let localOK=true;
+try{localStorage.setItem("rt:test","1");localStorage.removeItem("rt:test");for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("rt:"))days[k.slice(3)]=JSON.parse(localStorage.getItem(k))}const c=localStorage.getItem("rtcfg");if(c)cfg=JSON.parse(c)}catch(e){localOK=false}
+// app: offline worker, durable storage, install button
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js").catch(()=>{})}
+try{navigator.storage?.persist?.()}catch(e){}
+let deferred=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;$("install").hidden=false});
+$("install").onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$("install").hidden=true};
+addEventListener("appinstalled",()=>{$("install").hidden=true});
+$("foot").textContent=localOK?"Offline and private: everything is saved only in this browser on this device. Nothing is sent to any server. Download a backup now and then to keep it safe, and use it to move your data between your phone and your Mac.":"This browser won't let the page save data here, so ticks will be lost when you close it. Open the file in Chrome, Edge or Firefox, or use Copy backup before closing.";
+render();
+}
+</script>
+</body>
+</html>
